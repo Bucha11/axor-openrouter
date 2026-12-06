@@ -39,13 +39,12 @@ from axor_openrouter import make_session
 
 session = make_session(
     api_key="sk-or-...",
-    task="explain this code",
-    context_text="def foo(): ...",
+    handlers=[MyReadHandler()],  # axor_core ToolHandlers the model may call
 )
 
 async def main():
-    async for event in session.stream():
-        print(event)
+    result = await session.run("explain this code")
+    print(result.output)
 
 asyncio.run(main())
 ```
@@ -55,7 +54,6 @@ Enable the optional observers (requires the `[security]` extra):
 ```python
 session = make_session(
     api_key="sk-or-...",
-    task="...",
     enable_sentinel=True,        # cross-session reputation (axor-sentinel)
     probe_pipeline=my_pipeline,  # behavioral drift probes (axor-probe)
 )
