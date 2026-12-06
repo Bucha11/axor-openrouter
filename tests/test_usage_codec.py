@@ -64,7 +64,11 @@ def test_alias_prompt_cache_hit_tokens():
     assert u.cache_read_input_tokens == 250
 
 
-def test_alias_prompt_cache_miss_tokens():
+def test_prompt_cache_miss_tokens_are_uncached_input_not_cache_writes():
+    # DeepSeek: prompt_tokens = prompt_cache_hit_tokens + prompt_cache_miss_tokens
     u = decode_usage({"prompt_tokens": 400, "completion_tokens": 5,
+                      "prompt_cache_hit_tokens": 50,
                       "prompt_cache_miss_tokens": 350})
-    assert u.cache_creation_input_tokens == 350
+    assert u.cache_creation_input_tokens == 0
+    assert u.cache_read_input_tokens == 50
+    assert u.input_tokens == 350

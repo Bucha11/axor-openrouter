@@ -1,0 +1,20 @@
+{
+  "source": "https://platform.openai.com/docs/api-reference/chat-streaming (OpenAI streaming shape; DeepSeek documents the same: id/type/function only in the first fragment)",
+  "note": "Hand-written: two parallel tool calls whose argument fragments interleave and carry only index after the first fragment; usage in prompt_tokens_details.cached_tokens.",
+  "rounds": [
+    [
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "tool_calls": [{"index": 0, "id": "call_A", "type": "function", "function": {"name": "read", "arguments": ""}}]}, "finish_reason": null}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_B", "type": "function", "function": {"name": "glob", "arguments": ""}}]}, "finish_reason": null}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"path\":"}}]}, "finish_reason": null}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "{\"pattern\":\"*.md\"}"}}]}, "finish_reason": null}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "\"a.txt\"}"}}]}, "finish_reason": null}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+      {"id": "o1", "object": "chat.completion.chunk", "choices": [], "usage": {"prompt_tokens": 500, "completion_tokens": 30, "total_tokens": 530, "prompt_tokens_details": {"cached_tokens": 384}}}
+    ],
+    [
+      {"id": "o2", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"content": "Done."}, "finish_reason": null}]},
+      {"id": "o2", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+      {"id": "o2", "object": "chat.completion.chunk", "choices": [], "usage": {"prompt_tokens": 600, "completion_tokens": 2, "total_tokens": 602, "prompt_tokens_details": {"cached_tokens": 512}}}
+    ]
+  ]
+}

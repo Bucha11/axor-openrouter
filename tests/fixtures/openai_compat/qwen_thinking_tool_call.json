@@ -1,0 +1,18 @@
+{
+  "source": "https://www.alibabacloud.com/help/en/model-studio/deep-thinking",
+  "note": "Hand-written: enable_thinking is a non-OpenAI request field; thinking arrives in reasoning_content, the reply in content; returning historical reasoning_content in multi-turn requests is recommended. DashScope streams the tool call id/name in the first fragment only.",
+  "rounds": [
+    [
+      {"id": "q1", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "reasoning_content": "Search for TODOs."}, "finish_reason": null, "logprobs": null}], "usage": null},
+      {"id": "q1", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {"content": null, "tool_calls": [{"index": 0, "id": "call_q1", "type": "function", "function": {"name": "search", "arguments": "{\"pattern\": \"TO"}}]}, "finish_reason": null, "logprobs": null}], "usage": null},
+      {"id": "q1", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {"content": null, "tool_calls": [{"index": 0, "id": "", "type": "function", "function": {"arguments": "DO\"}"}}]}, "finish_reason": null, "logprobs": null}], "usage": null},
+      {"id": "q1", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {"content": null}, "finish_reason": "tool_calls", "logprobs": null}], "usage": null},
+      {"id": "q1", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [], "usage": {"prompt_tokens": 210, "completion_tokens": 30, "total_tokens": 240, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 9}}}
+    ],
+    [
+      {"id": "q2", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {"content": "No TODOs."}, "finish_reason": null}], "usage": null},
+      {"id": "q2", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "usage": null},
+      {"id": "q2", "object": "chat.completion.chunk", "model": "qwen-plus", "choices": [], "usage": {"prompt_tokens": 260, "completion_tokens": 4, "total_tokens": 264}}
+    ]
+  ]
+}

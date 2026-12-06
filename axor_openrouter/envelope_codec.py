@@ -5,7 +5,6 @@ from typing import Any
 
 from axor_core.contracts.envelope import ExecutionEnvelope
 
-
 # ── Message construction ────────────────────────────────────────────────────────
 
 def build_messages(
@@ -95,15 +94,23 @@ def build_tool_request_messages(
     messages: list[dict],
     assistant_content: str | None,
     tool_calls: list[dict],
+    reasoning: str | None = None,
+    reasoning_field: str = "reasoning_content",
 ) -> list[dict]:
     """
     Append the assistant’s tool_calls turn to the conversation.
     Returns a new list (does not mutate the input).
+
+    ``reasoning`` is carried back under ``reasoning_field`` for vendors that
+    require the model's thinking on the next request (DeepSeek, Kimi, GLM,
+    MiniMax, Qwen).
     """
     new = list(messages)
     assistant_msg: dict[str, Any] = {"role": "assistant", "tool_calls": tool_calls}
     if assistant_content:
         assistant_msg["content"] = assistant_content
+    if reasoning:
+        assistant_msg[reasoning_field] = reasoning
     new.append(assistant_msg)
     return new
 
