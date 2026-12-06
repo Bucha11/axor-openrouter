@@ -1,0 +1,15 @@
+{
+  "source": "https://docs.ollama.com/api/openai-compatibility (endpoint/shape); finish_reason \"stop\" alongside tool_calls is observed behaviour of Ollama and some vLLM/llama.cpp builds, not documented by them",
+  "note": "Hand-written: the whole tool call in one fragment (id, name, full arguments) and finish_reason \"stop\" instead of \"tool_calls\".",
+  "rounds": [
+    [
+      {"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "qwen3-coder", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "", "tool_calls": [{"id": "call_ol1", "index": 0, "type": "function", "function": {"name": "bash", "arguments": "{\"command\":\"ls\"}"}}]}, "finish_reason": null}]},
+      {"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "qwen3-coder", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]},
+      {"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "qwen3-coder", "choices": [], "usage": {"prompt_tokens": 90, "completion_tokens": 15, "total_tokens": 105}}
+    ],
+    [
+      {"id": "chatcmpl-2", "object": "chat.completion.chunk", "model": "qwen3-coder", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Listed."}, "finish_reason": null}]},
+      {"id": "chatcmpl-2", "object": "chat.completion.chunk", "model": "qwen3-coder", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}
+    ]
+  ]
+}

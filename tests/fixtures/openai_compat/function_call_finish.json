@@ -1,0 +1,11 @@
+{
+  "source": "OpenAI chat-completions finish_reason enum (\"function_call\" is the deprecated variant some OpenAI-compatible servers still emit alongside tool_calls deltas)",
+  "note": "Hand-written: tool_calls deltas with finish_reason \"function_call\"; id/name repeated on every fragment (accepted when identical).",
+  "rounds": [
+    [
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "fc1", "type": "function", "function": {"name": "read", "arguments": "{\"pa"}}]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "fc1", "type": "function", "function": {"name": "read", "arguments": "th\":\"z\"}"}}]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {}, "finish_reason": "function_call"}], "usage": {"prompt_tokens": 10, "completion_tokens": 10}}
+    ]
+  ]
+}

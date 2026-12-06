@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/docs/api/reference/overview",
+  "note": "Hand-written: OpenRouter usage with prompt_tokens_details.cached_tokens and cache_write_tokens (explicit-caching models).",
+  "rounds": [
+    [
+      {"id": "gen-1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Hi."}, "finish_reason": null, "native_finish_reason": null}]},
+      {"id": "gen-1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "stop", "native_finish_reason": "end_turn"}]},
+      {"id": "gen-1", "object": "chat.completion.chunk", "choices": [], "usage": {"prompt_tokens": 2000, "completion_tokens": 3, "total_tokens": 2003, "prompt_tokens_details": {"cached_tokens": 1500, "cache_write_tokens": 300}, "completion_tokens_details": {"reasoning_tokens": 0}}}
+    ]
+  ]
+}

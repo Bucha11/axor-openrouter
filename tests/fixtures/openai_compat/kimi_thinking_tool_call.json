@@ -1,0 +1,18 @@
+{
+  "source": "https://platform.kimi.ai/docs/guide/use-kimi-k2-thinking-model",
+  "note": "Hand-written: reasoning_content streams before content; in tool-call loops the complete assistant message, reasoning_content included, must be passed back as-is. Temperature is fixed by the vendor and must not be sent; max_tokens >= 16000 recommended.",
+  "rounds": [
+    [
+      {"id": "k1", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "Need to list python files."}, "finish_reason": null}]},
+      {"id": "k1", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "glob:0", "type": "function", "function": {"name": "glob", "arguments": ""}}]}, "finish_reason": null}]},
+      {"id": "k1", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"pattern\":\"**/*.py\"}"}}]}, "finish_reason": null}]},
+      {"id": "k1", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+      {"id": "k1", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [], "usage": {"prompt_tokens": 300, "completion_tokens": 20, "total_tokens": 320}}
+    ],
+    [
+      {"id": "k2", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Two files."}, "finish_reason": null}]},
+      {"id": "k2", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+      {"id": "k2", "object": "chat.completion.chunk", "model": "kimi-k3", "choices": [], "usage": {"prompt_tokens": 350, "completion_tokens": 5, "total_tokens": 355}}
+    ]
+  ]
+}

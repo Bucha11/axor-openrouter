@@ -1,0 +1,21 @@
+{
+  "source": "https://api-docs.deepseek.com/guides/thinking_mode ; https://api-docs.deepseek.com/api/create-chat-completion",
+  "note": "Hand-written from the documented shapes: reasoning_content deltas before content/tool_calls; first tool_calls fragment carries index+id+type+name, later fragments only index+arguments; usage with prompt_cache_hit_tokens/miss (prompt_tokens = hit + miss) and prompt_tokens_details.cached_tokens. reasoning_content must be passed back on every later sub-request of the turn or the API returns 400.",
+  "rounds": [
+    [
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "reasoning_content": "The user wants the hosts file. "}, "finish_reason": null}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"content": null, "reasoning_content": "I should call read."}, "finish_reason": null}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_00_ds1", "type": "function", "function": {"name": "read", "arguments": ""}}]}, "finish_reason": null}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"path\": "}}]}, "finish_reason": null}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "\"/etc/hosts\"}"}}]}, "finish_reason": null}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "tool_calls"}], "usage": null},
+      {"id": "d1", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [], "usage": {"prompt_tokens": 1200, "completion_tokens": 40, "total_tokens": 1240, "prompt_tokens_details": {"cached_tokens": 1024}, "prompt_cache_hit_tokens": 1024, "prompt_cache_miss_tokens": 176, "completion_tokens_details": {"reasoning_tokens": 25}}}
+    ],
+    [
+      {"id": "d2", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "reasoning_content": "Got the file."}, "finish_reason": null}], "usage": null},
+      {"id": "d2", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"content": "It maps localhost."}, "finish_reason": null}], "usage": null},
+      {"id": "d2", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "stop"}], "usage": null},
+      {"id": "d2", "object": "chat.completion.chunk", "model": "deepseek-v4-pro", "choices": [], "usage": {"prompt_tokens": 1300, "completion_tokens": 12, "total_tokens": 1312, "prompt_tokens_details": {"cached_tokens": 1152}, "prompt_cache_hit_tokens": 1152, "prompt_cache_miss_tokens": 148}}
+    ]
+  ]
+}

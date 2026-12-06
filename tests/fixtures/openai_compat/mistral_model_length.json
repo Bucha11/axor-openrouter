@@ -1,0 +1,10 @@
+{
+  "source": "https://docs.mistral.ai/api/endpoint/chat",
+  "note": "Hand-written: Mistral's extra finish_reason \"model_length\" on a text answer (context exhausted).",
+  "rounds": [
+    [
+      {"id": "m1", "object": "chat.completion.chunk", "model": "devstral", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Partial"}, "finish_reason": null}]},
+      {"id": "m1", "object": "chat.completion.chunk", "model": "devstral", "choices": [{"index": 0, "delta": {"content": " answer"}, "finish_reason": "model_length"}], "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150, "prompt_tokens_details": {"cached_tokens": 0}}}
+    ]
+  ]
+}

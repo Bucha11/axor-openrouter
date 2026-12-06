@@ -1,6 +1,17 @@
-"""axor-openrouter: OpenRouter backend adapter for axor-core.
+"""axor-openrouter: OpenAI-compatible backend adapter for axor-core.
 
-Quick-start
+OpenRouter is one preset; DeepSeek, Kimi, Qwen, GLM, MiniMax, Mistral, xAI,
+Groq, Together, Fireworks, Ollama, vLLM, LM Studio and any custom
+OpenAI-compatible endpoint are the others (see ``presets.PRESETS``).
+
+Any provider
+------------
+    from axor_openrouter import make_executor
+
+    executor = make_executor("deepseek", api_key="...", model="deepseek-chat")
+    executor = make_executor("custom", base_url="https://llm.internal/v1", model="m")
+
+OpenRouter quick-start
 -----------
     from axor_openrouter import make_session
 
@@ -35,18 +46,54 @@ from axor_core.contracts.policy import ExecutionPolicy
 from axor_core.worker.session import GovernedSession
 
 from .cascade.tiers import DEFAULT_TIERS, TierMapper, load_cascade_config_if_exists
-from .executor import OpenRouterExecutor
-from .routing.provider_prefs import ProviderPrefs
-from .routing.fallbacks import DEFAULT_FALLBACKS
+from .executor import OpenAICompatExecutor, OpenRouterExecutor
+from .normalizer import OpenAICompatNormalizer
+from .presets import PRESETS, ProviderPreset, get_preset
 from .routing.byok import BYOKConfig
+from .routing.fallbacks import DEFAULT_FALLBACKS
+from .routing.provider_prefs import ProviderPrefs
 from .security import SecurityObservers, build_observers
+from .transport import OpenAICompatTransport, OpenRouterTransport
 
 __all__ = [
-    "make_session",
+    "PRESETS",
+    "OpenAICompatExecutor",
+    "OpenAICompatNormalizer",
+    "OpenAICompatTransport",
     "OpenRouterExecutor",
+    "OpenRouterTransport",
+    "ProviderPreset",
     "SecurityObservers",
     "build_observers",
+    "get_preset",
+    "make_executor",
+    "make_session",
 ]
+
+
+def make_executor(
+    provider: str,
+    *,
+    model: str,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    extra_headers: dict[str, str] | None = None,
+    timeout: float = 120.0,
+    **options: Any,
+) -> OpenAICompatExecutor:
+    """Build an executor for a preset (``"custom"`` needs ``base_url``).
+
+    ``base_url`` and ``extra_headers`` override/extend the preset's. Other
+    keyword arguments go to the executor: ``max_tokens``, ``thinking``,
+    ``parallel_tool_calls``, ``extra_body``, ``tier_mapper``, and for
+    OpenRouter ``provider_prefs``.
+    """
+    preset = get_preset(provider)
+    transport = OpenAICompatTransport.from_preset(
+        preset, base_url=base_url, extra_headers=extra_headers, timeout=timeout,
+    )
+    cls = OpenRouterExecutor if preset.id == "openrouter" else OpenAICompatExecutor
+    return cls(api_key, model, transport, preset=preset, **options)
 
 
 def make_session(

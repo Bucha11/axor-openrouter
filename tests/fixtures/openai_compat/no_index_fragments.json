@@ -1,0 +1,12 @@
+{
+  "source": "Hand-written for vendors that omit tool_calls[].index (observed on some OpenAI-compatible gateways; not a documented shape of any preset)",
+  "note": "First fragment carries id+name, later fragments carry neither index nor id and continue the latest call; a second call starts with a new id.",
+  "rounds": [
+    [
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"id": "c1", "type": "function", "function": {"name": "read", "arguments": "{\"path\":"}}]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"function": {"arguments": "\"x.py\"}"}}]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {"tool_calls": [{"id": "c2", "type": "function", "function": {"name": "read", "arguments": "{\"path\":\"y.py\"}"}}]}, "finish_reason": null}]},
+      {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 10, "completion_tokens": 10}}
+    ]
+  ]
+}

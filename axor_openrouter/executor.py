@@ -1,67 +1,109 @@
 from __future__ import annotations
 
-import json
 import logging
-from typing import TYPE_CHECKING, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING, Any
 
 from axor_core.contracts.invokable import Invokable
 from axor_core.contracts.result import ExecutorEvent, ExecutorEventKind
+from axor_core.errors.exceptions import NormalizerError
 
 if TYPE_CHECKING:
     from axor_core.contracts.envelope import ExecutionEnvelope
+
     from axor_openrouter.cascade.tiers import TierMapper
-    from axor_openrouter.routing.provider_prefs import ProviderPrefs
-    from axor_openrouter.governance.budget_subscriber import BudgetSubscriber
     from axor_openrouter.governance.adaptive_router import AdaptiveRouter
+    from axor_openrouter.governance.budget_subscriber import BudgetSubscriber
     from axor_openrouter.governance.cache_health import CacheHealthMonitor
+    from axor_openrouter.routing.provider_prefs import ProviderPrefs
 
 from axor_openrouter.bus import ToolResultBus
-from axor_openrouter.transport import OpenRouterTransport, StreamAccumulator, TransportError
-from axor_openrouter.tools import build_tools_with_extensions
 from axor_openrouter.envelope_codec import (
+    append_tool_result,
     build_messages,
     build_tool_request_messages,
-    append_tool_result,
+)
+from axor_openrouter.normalizer import parse_tool_call
+from axor_openrouter.presets import PRESETS, ProviderPreset
+from axor_openrouter.tools import build_tools_with_extensions
+from axor_openrouter.transport import (
+    OpenAICompatTransport,
+    StreamAccumulator,
+    TransportError,
 )
 from axor_openrouter.usage_codec import decode_usage
 
 log = logging.getLogger("axor.openrouter.executor")
 
+_USAGE_KEYS = (
+    "input_tokens", "output_tokens",
+    "cache_creation_input_tokens", "cache_read_input_tokens",
+)
 
-class OpenRouterExecutor(Invokable):
+
+class OpenAICompatExecutor(Invokable):
     """
-    axor-core Invokable backed by the OpenRouter API.
+    axor-core Invokable backed by any OpenAI-compatible chat-completions API.
 
     Implements the ToolResultBus pattern:
       - wrapper.py detects get_bus() and registers a push callback
       - intent_loop executes tools and pushes results to the bus
       - this executor yields TOOL_USE events, awaits bus.wait(), loops
 
-    Model selection:
-      Uses TierMapper to pick a model based on envelope.depth.
-      AdaptiveRouter can override mid-session when budget pressure is detected.
+    Vendor quirks come from ``preset`` (see presets.py). Every chunk and tool
+    call is validated fail-closed; a shape it does not recognise ends the run
+    with an ERROR event instead of reaching the kernel.
+
+    Model selection: ``tier_mapper`` picks a model by envelope depth when
+    given (AdaptiveRouter can shift it); otherwise ``model`` is used.
     """
 
     def __init__(
         self,
-        api_key: str,
+        api_key: str | None,
         model: str,
-        transport: OpenRouterTransport,
-        tier_mapper: "TierMapper",
-        provider_prefs: "ProviderPrefs | None" = None,
-        budget_subscriber: "BudgetSubscriber | None" = None,
-        adaptive_router: "AdaptiveRouter | None" = None,
-        cache_monitor: "CacheHealthMonitor | None" = None,
+        transport: OpenAICompatTransport,
+        tier_mapper: TierMapper | None = None,
+        budget_subscriber: BudgetSubscriber | None = None,
+        adaptive_router: AdaptiveRouter | None = None,
+        cache_monitor: CacheHealthMonitor | None = None,
+        *,
+        preset: ProviderPreset | None = None,
+        max_tokens: int | None = None,
+        thinking: bool | None = None,
+        parallel_tool_calls: bool | None = None,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
+        preset = preset or PRESETS["custom"]
+        if preset.requires_api_key and not api_key:
+            raise ValueError(f"{preset.name} requires an api_key")
+        if thinking is not None and preset.thinking_style is None:
+            raise ValueError(f"{preset.name} has no documented thinking switch")
+        if (
+            max_tokens is not None
+            and preset.max_output_tokens is not None
+            and max_tokens > preset.max_output_tokens
+        ):
+            raise ValueError(
+                f"max_tokens {max_tokens} exceeds {preset.name}'s limit {preset.max_output_tokens}"
+            )
         self._api_key          = api_key
         self._default_model    = model
         self._transport        = transport
         self._tier_mapper      = tier_mapper
-        self._provider_prefs   = provider_prefs
         self._budget_subscriber = budget_subscriber
         self._adaptive_router  = adaptive_router
         self._cache_monitor    = cache_monitor
+        self._preset           = preset
+        self._max_tokens       = max_tokens
+        self._thinking         = thinking
+        self._parallel_tool_calls = parallel_tool_calls
+        self._extra_body       = dict(extra_body or {})
         self._bus              = ToolResultBus()
+
+    @property
+    def preset(self) -> ProviderPreset:
+        return self._preset
 
     def get_bus(self) -> ToolResultBus:
         """Called by wrapper.py to register tool result injection."""
@@ -69,15 +111,14 @@ class OpenRouterExecutor(Invokable):
 
     async def stream(
         self,
-        envelope: "ExecutionEnvelope",
+        envelope: ExecutionEnvelope,
     ) -> AsyncIterator[ExecutorEvent]:
         """
         Stream governed execution.
 
         Yields TEXT events during streaming, TOOL_USE when tools are needed,
-        and a final STOP event with usage statistics.
-
-        The conversation loop continues until finish_reason == "stop".
+        and a final STOP event with usage summed over every model call. Any
+        transport or normalizer failure yields one ERROR event and ends.
         """
         depth = envelope.depth or (
             envelope.lineage.depth if envelope.lineage else 0
@@ -85,6 +126,7 @@ class OpenRouterExecutor(Invokable):
         model = self._resolve_model(depth)
         messages = build_messages(envelope)
         tools = build_tools_with_extensions(envelope)
+        totals = dict.fromkeys(_USAGE_KEYS, 0)
 
         # record routing decision in trace
         yield ExecutorEvent(
@@ -106,93 +148,102 @@ class OpenRouterExecutor(Invokable):
             try:
                 async for chunk in self._transport.stream(self._api_key, request_body):
                     accumulator.feed(chunk)
-                    # stream text deltas in real time
-                    choices = chunk.get("choices", [])
+                    # stream text deltas in real time (reasoning is never emitted)
+                    choices = chunk.get("choices") or []
                     if choices:
-                        delta_text = choices[0].get("delta", {}).get("content", "")
+                        delta_text = (choices[0].get("delta") or {}).get("content")
                         if delta_text:
                             yield ExecutorEvent(
                                 kind=ExecutorEventKind.TEXT,
                                 payload={"text": delta_text},
                                 node_id=envelope.node_id,
                             )
+                outcome = accumulator.outcome()
+                tool_calls = (
+                    accumulator.validated_tool_calls(self._parallel_tool_calls)
+                    if outcome == "tool_calls" else []
+                )
+                round_usage = decode_usage(
+                    accumulator.usage, context_tokens=envelope.context.token_count
+                )
             except TransportError as exc:
-                log.error("OpenRouter transport error: %s", exc)
+                log.error("transport error: %s", exc)
                 yield ExecutorEvent(
                     kind=ExecutorEventKind.ERROR,
                     payload={"error": str(exc), "status": exc.status},
                     node_id=envelope.node_id,
                 )
                 return
+            except NormalizerError as exc:
+                log.error("normalizer rejected provider response: %s", exc)
+                yield ExecutorEvent(
+                    kind=ExecutorEventKind.ERROR,
+                    payload={"error": str(exc), "kind": "normalizer"},
+                    node_id=envelope.node_id,
+                )
+                return
 
-            finish = accumulator.finish_reason
+            for key in _USAGE_KEYS:
+                totals[key] += getattr(round_usage, key)
 
-            if finish == "tool_calls" or (not finish and accumulator.has_tool_calls()):
-                # Append the assistant’s tool_calls turn to history
+            if outcome == "tool_calls":
+                reasoning = accumulator.reasoning if self._preset.echo_reasoning else None
                 messages = build_tool_request_messages(
                     messages,
                     assistant_content=accumulator.text or None,
-                    tool_calls=accumulator.tool_calls,
+                    tool_calls=tool_calls,
+                    reasoning=reasoning,
+                    reasoning_field=self._preset.reasoning_field,
                 )
 
                 # Emit TOOL_USE for each tool call; wait for results via bus
-                for tc in accumulator.tool_calls:
-                    tool_name = tc["function"]["name"]
-                    try:
-                        args = json.loads(tc["function"]["arguments"] or "{}")
-                    except json.JSONDecodeError:
-                        args = {}
-
+                for tc in tool_calls:
+                    call_id, tool_name, args = parse_tool_call(tc)
                     yield ExecutorEvent(
                         kind=ExecutorEventKind.TOOL_USE,
                         payload={
                             "tool":        tool_name,
-                            "tool_use_id": tc["id"],
+                            "tool_use_id": call_id,
                             "args":        args,
                         },
                         node_id=envelope.node_id,
                     )
                     # Bus.wait() returns immediately — intent_loop already pushed result
                     _, result = await self._bus.wait()
-                    append_tool_result(messages, tc["id"], result)
+                    append_tool_result(messages, call_id, result)
 
-                    # Notify cache health monitor if active
                     if self._cache_monitor is not None:
                         self._cache_monitor.record_tool_call()
 
                 continue  # next LLM call with tool results in history
 
-            else:  # finish_reason == "stop" or empty (final response)
-                usage = accumulator.usage
-                token_usage = decode_usage(usage, context_tokens=envelope.context.token_count)
-
-                # Notify cache health monitor
-                if self._cache_monitor is not None:
-                    self._cache_monitor.record_usage(
-                        cache_read=token_usage.cache_read_input_tokens,
-                        total_input=(token_usage.input_tokens + token_usage.cache_read_input_tokens),
-                    )
-
-                yield ExecutorEvent(
-                    kind=ExecutorEventKind.STOP,
-                    payload={
-                        "usage": {
-                            "input_tokens":                 token_usage.input_tokens,
-                            "output_tokens":                token_usage.output_tokens,
-                            "tool_tokens":                  0,
-                            "context_tokens":               envelope.context.token_count,
-                            "cache_creation_input_tokens":  token_usage.cache_creation_input_tokens,
-                            "cache_read_input_tokens":       token_usage.cache_read_input_tokens,
-                        }
-                    },
-                    node_id=envelope.node_id,
+            # outcome is "stop" or "length" (answer cut at the token limit)
+            if self._cache_monitor is not None:
+                self._cache_monitor.record_usage(
+                    cache_read=round_usage.cache_read_input_tokens,
+                    total_input=(round_usage.input_tokens + round_usage.cache_read_input_tokens),
                 )
-                break
+
+            yield ExecutorEvent(
+                kind=ExecutorEventKind.STOP,
+                payload={
+                    "usage": {
+                        **totals,
+                        "tool_tokens":    0,
+                        "context_tokens": envelope.context.token_count,
+                    },
+                    "finish_reason": outcome,
+                },
+                node_id=envelope.node_id,
+            )
+            break
 
     # ── Private ───────────────────────────────────────────────────────────────────
 
     def _resolve_model(self, depth: int) -> str:
         """Pick model for this depth, applying adaptive tier shift if active."""
+        if self._tier_mapper is None:
+            return self._default_model
         shift = 0
         if self._adaptive_router is not None:
             shift = self._adaptive_router.current_shift()
@@ -203,24 +254,64 @@ class OpenRouterExecutor(Invokable):
         model: str,
         messages: list[dict],
         tools: list[dict],
-        envelope: "ExecutionEnvelope",
+        envelope: ExecutionEnvelope,
     ) -> dict:
+        preset = self._preset
         body: dict = {
+            **preset.extra_body,
+            **self._extra_body,
             "model": model,
             "messages": messages,
         }
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
+            if self._parallel_tool_calls is not None and preset.parallel_tool_calls_param:
+                body["parallel_tool_calls"] = self._parallel_tool_calls
 
-        # Response caching for deterministic nodes
-        if envelope.deterministic:
+        if envelope.deterministic and preset.send_temperature:
             body["temperature"] = 0
 
-        # Provider preferences from routing layer
+        max_tokens = self._max_tokens or preset.default_max_tokens
+        if max_tokens is not None:
+            body[preset.max_tokens_param] = max_tokens
+
+        if self._thinking is not None:
+            if preset.thinking_style == "enable_thinking":
+                body["enable_thinking"] = self._thinking
+            elif preset.thinking_style == "thinking_type":
+                body["thinking"] = {"type": "enabled" if self._thinking else "disabled"}
+
+        return body
+
+
+class OpenRouterExecutor(OpenAICompatExecutor):
+    """The OpenRouter preset, plus OpenRouter's ``provider`` routing preferences."""
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        transport: OpenAICompatTransport,
+        tier_mapper: TierMapper | None = None,
+        provider_prefs: ProviderPrefs | None = None,
+        budget_subscriber: BudgetSubscriber | None = None,
+        adaptive_router: AdaptiveRouter | None = None,
+        cache_monitor: CacheHealthMonitor | None = None,
+        **options: Any,
+    ) -> None:
+        options.setdefault("preset", PRESETS["openrouter"])
+        super().__init__(
+            api_key, model, transport, tier_mapper,
+            budget_subscriber, adaptive_router, cache_monitor,
+            **options,
+        )
+        self._provider_prefs = provider_prefs
+
+    def _build_request_body(self, model, messages, tools, envelope) -> dict:
+        body = super()._build_request_body(model, messages, tools, envelope)
         if self._provider_prefs is not None:
             provider_dict = self._provider_prefs.to_dict()
             if provider_dict:
                 body["provider"] = provider_dict
-
         return body
