@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — Unreleased (dated when tagged)
+
+First PyPI release.
 
 ### Added
 - Generic OpenAI-compatible adapter: `OpenAICompatTransport` (configurable base
@@ -35,5 +37,15 @@
   cache writes).
 
 ### Fixed
+- `make_session` works with the current axor-core contracts: it builds a
+  `GovernedSession` with a `CapabilityExecutor` holding the caller's `handlers`
+  (it used to pass arguments `OpenRouterExecutor` does not take and an
+  `ExecutionEnvelope` with fields that do not exist, and failed with TypeError on
+  every call). `task`/`context_text`/`byok`/`enable_cache`/`response_cache`/
+  `policy` are gone: run with `await session.run(task)`; other keyword arguments
+  go to `GovernedSession`. `model=` pins one model; without it the depth cascade
+  picks.
+- Depend on `axor-core>=0.8.0,<0.14` (was `<0.9`); the suite passes on every
+  axor-core minor from 0.8.0 to 0.13.1.
 - Depend on `httpx[http2]`: the transport opens an HTTP/2 client and failed with
   ImportError without `h2`.
