@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — Unreleased (dated when tagged)
+## 0.2.0 — 2026-12-06
 
 First PyPI release.
 
